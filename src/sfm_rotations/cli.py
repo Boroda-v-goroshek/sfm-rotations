@@ -62,6 +62,8 @@ def _load_params(options: dict[str, Any]) -> dict[str, Any]:
         "output": str(output),
         "cache_dir": options["cache_dir"] or str(output.parent / (output.name + ".cache")),
         "device": options["device"],
+        "backend": options["backend"] or defaults.get("backend", "torch"),
+        "onnx_path": options["onnx_path"] or defaults.get("onnx_path"),
         "checkpoint": options["checkpoint"] or defaults.get("checkpoint", DEFAULT_CHECKPOINT),
         "batch_size": value_or("batch_size", DEFAULT_BATCH_SIZE),
         "num_workers": value_or("num_workers", DEFAULT_NUM_WORKERS),
@@ -124,6 +126,18 @@ def _setup_logging(verbose: bool) -> None:
     help="дополнительно записать submission.csv соревнования (format infer.py)",
 )
 @click.option("--device", default=None, help="cuda / cpu (default: cuda если есть)")
+@click.option(
+    "--backend",
+    type=click.Choice(["torch", "onnx"]),
+    default=None,
+    help="эмбеддинги: torch (default) или onnxruntime по <checkpoint>.onnx (см. export-onnx)",
+)
+@click.option(
+    "--onnx-path",
+    default=None,
+    metavar="ONNX",
+    help="путь к ONNX-модели (default: рядом с --checkpoint)",
+)
 @click.option("--batch-size", type=int, default=None, help="батч DINOv2-эмбеддингов")
 @click.option("--num-workers", type=int, default=None, help="воркеры DataLoader эмбеддингов")
 @click.option("--cluster-distance", type=float, default=None, help="порог косинусного расстояния кластеризации")

@@ -1,6 +1,7 @@
 """Inference: cluster images with DINOv2 embeddings, reconstruct clusters with COLMAP, write submission.csv."""
 
 from pathlib import Path
+from typing import Any
 
 import hydra
 import numpy as np
@@ -94,11 +95,12 @@ def load_model(cfg: DictConfig, device: str) -> tuple[SfMModel, dict]:
 
 @torch.no_grad()
 def compute_embeddings(
-    model: SfMModel,
+    model: SfMModel | None,
     image_paths: list[Path],
     image_size: int,
     cfg: DictConfig,
     device: str,
+    session: Any = None,
 ) -> np.ndarray:
     """
     Compute L2-normalized scene embeddings.
@@ -106,7 +108,7 @@ def compute_embeddings(
     Parameters
     ----------
     model:
-        Model in eval mode.
+        Model in eval mode. Not needed when session is given (ONNX backend).
 
     image_paths:
         Image files [N].
@@ -120,11 +122,18 @@ def compute_embeddings(
     device:
         Torch device.
 
+    session:
+        onnxruntime session for the exported graph; when set, the stage runs
+        through it instead of torch (numerically equivalent, no torch weights
+        loaded). See export_onnx.load_session.
+
     Returns
     -------
     embeddings [N, D]
 
     """
+    from sfm_rotations.export_onnx import run_embeddings
+
     _, val_transform = build_transforms(image_size)
     loader = DataLoader(
         InferenceDataset(image_paths, transform=val_transform),
@@ -132,9 +141,17 @@ def compute_embeddings(
         shuffle=False,
         num_workers=cfg.num_workers,
     )
+
+    def embed_batch(images: torch.Tensor) -> np.ndarray:
+        if session is not None:
+            return run_embeddings(session, images)
+        if model is not None:
+            return model.predict(images.to(device)).embeddings
+        raise ValueError("нужна или model (torch), или session (onnx)")
+
     embeddings = []
     for images in tqdm(loader, desc="embeddings"):
-        embeddings.append(torch.from_numpy(model.predict(images.to(device)).embeddings))
+        embeddings.append(torch.from_numpy(embed_batch(images)))
     return F.normalize(torch.cat(embeddings), dim=1).numpy()
 
 

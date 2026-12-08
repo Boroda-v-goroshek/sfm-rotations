@@ -22,5 +22,9 @@ jobs:
         run: uv sync
 
       # Тесты на настоящих данных пропускаются: в CI нет доступа к DVC.
+      # CLI/ONNX-тестыoffline: tiny-модель, фейковая геометрия, без весов и GPU.
       - name: Run contract tests
         run: uv run pytest tests/contracts -ra
+
+      - name: Run reconstruct CLI and ONNX tests
+        run: uv run pytest tests/test_reconstruct_cli.py tests/test_export_onnx.py -ra

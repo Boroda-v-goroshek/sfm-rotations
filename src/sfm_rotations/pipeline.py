@@ -756,6 +756,16 @@ def run(cfg: dict[str, Any], resume: bool) -> dict[str, Any]:
         # Ленивые импорты: infer тянет geometry/pycolmap/LightGlue — они нужны
         # только на своих этапах, а не при любом импорте CLI.
         from sfm_rotations.infer import compute_embeddings
+
+        if cfg.get("backend", "torch") == "onnx":
+            from sfm_rotations.export_onnx import load_session
+            from sfm_rotations.export_onnx import onnx_path_for
+
+            onnx_path = cfg.get("onnx_path") or onnx_path_for(cfg["checkpoint"])
+            session = load_session(onnx_path)
+            logger.info("stage embeddings: onnx backend (%s)", onnx_path)
+            return compute_embeddings(None, all_paths, cfg["image_size"], omega_cfg, device, session=session)
+
         from sfm_rotations.infer import load_model
 
         model, _ = load_model(omega_cfg, device)
@@ -776,6 +786,7 @@ def run(cfg: dict[str, Any], resume: bool) -> dict[str, Any]:
     meta = {
         "input_dirs": [str(Path(path).resolve()) for path in cfg["input_dirs"]],
         "device": device,
+        "backend": cfg["backend"],
         "checkpoint": str(Path(cfg["checkpoint"]).resolve()),
         "model_config": cfg["_checkpoint_meta"]["model_config"],
         "params": fingerprint_params,
