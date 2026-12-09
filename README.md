@@ -252,7 +252,7 @@ export-onnx --checkpoint checkpoints/dinov2-large/best.pt --verify
 
 ```bash
 reconstruct --input-dir data/test --output result.json \
-    --checkpoint checkpoints/dinov2-large/best.pt --backend onnx
+	--checkpoint checkpoints/dinov2-large/best.pt --backend onnx
 ```
 
 `--backend onnx` меняет только способ счёта эмбеддингов: результат численно совпадает с torch, кэш между бэкендами общий (backend — параметр исполнения, не в fingerprint).
