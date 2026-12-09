@@ -27,10 +27,13 @@ dependencies = [
   "python-dotenv",
   "pycolmap>=4.2.1",
   "lightglue",
+  "onnx>=1.23.2",
+  "onnxruntime>=1.23.2",
 ]
 
 [project.scripts]
 reconstruct = "sfm_rotations.cli:run_console"
+export-onnx = "sfm_rotations.export_onnx:run_console"
 
 [dependency-groups]
 dev = [

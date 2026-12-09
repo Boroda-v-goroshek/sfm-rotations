@@ -239,6 +239,24 @@ python -m sfm_rotations.train --help
 
 Артефакт модели — `checkpoints/<run>/best.pt`, выбранный по `imc/score`. Он самодостаточен: внутри веса, `model_config` (backbone, pooling, image_size — по ним модель пересобирается без внешнего конфига) и `postprocess` (пороги кластеризации). Публикация — `dvc add` + `dvc push` (см. «Работа с DVC»). Для инференса нужны только pip-пакет и файл чекпоинта.
 
+### Экспорт в ONNX
+
+Эмбеддинги (DINOv2) — единственная нейросетевая часть пайплайна, не завязанная на нативную геометрию, поэтому она и экспортируется в ONNX: граф `images [batch,3,H,W] -> embeddings [batch,D]` с динамическим батчем. Головы поз не экспортируются (на инференсе не используются), кластеризация и COLMAP остаются на Python.
+
+```bash
+# один раз на чекпоинт; по умолчанию пишет <checkpoint>.onnx рядом с весами
+export-onnx --checkpoint checkpoints/dinov2-large/best.pt --verify
+```
+
+`--verify` после экспорта гоняет случайный батч через torch и onnxruntime и требует cosine > 0.999 — то же делает тест `tests/test_export_onnx.py`. Готовую модель подключает CLI:
+
+```bash
+reconstruct --input-dir data/test --output result.json \
+	--checkpoint checkpoints/dinov2-large/best.pt --backend onnx
+```
+
+`--backend onnx` меняет только способ счёта эмбеддингов: результат численно совпадает с torch, кэш между бэкендами общий (backend — параметр исполнения, не в fingerprint).
+
 ## Инференс (Infer)
 
 > Для разовых прогонов на своей папке фотографий используйте [CLI reconstruct](#cli-reconstruct) —
@@ -400,6 +418,8 @@ reconstruct --input-dir data/test --output result.json \
 | `-v`, `--verbose`               | INFO-лог                       | прочее     | DEBUG-логи каждого этапа; логи идут в stderr, JSON — только в файл                                                                                                                |
 | `--version`                     |                                | прочее     | версия CLI                                                                                                                                                                        |
 | `--device cuda\|cpu`            | cuda если есть                 | скорость   | на чём считать; на CPU всё работает, но медленно                                                                                                                                  |
+| `--backend torch\|onnx`         | torch                          | скорость   | чем считать эмбеддинги; onnx берёт `<checkpoint>.onnx` (см. «Экспорт в ONNX»), результат совпадает с torch, кэш общий                                                             |
+| `--onnx-path ONNX`              | рядом с чекпоинтом             | скорость   | явный путь к ONNX-модели для `--backend onnx`                                                                                                                                     |
 | `--batch-size`, `--num-workers` | 32, 0                          | скорость   | только пропускная способность эмбеддингов; на результат не влияют                                                                                                                 |
 | `--num-threads N`               | -1 (все)                       | скорость   | потоки COLMAP-маппера. **На macOS (arm64) ставьте 1** — в многопотоке pycolmap падает с SIGSEGV                                                                                   |
 | `--cluster-distance D`          | из чекпоинта                   | качество   | порог похожести при склейке в сцены: 0 = «те же пиксели», 2 = «максимально разные». Меньше — строже делит (больше раздробленных сцен и outliers), больше — склеивает разные сцены |

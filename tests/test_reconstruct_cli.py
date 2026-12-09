@@ -16,7 +16,6 @@ import pytest
 import torch
 
 from sfm_rotations import cli
-from sfm_rotations import pipeline
 from sfm_rotations.contracts import OUTLIER_SCENE
 from sfm_rotations.contracts import validate_submission
 from sfm_rotations.pipeline import discover_images
@@ -78,30 +77,6 @@ def fake_embeddings(monkeypatch: pytest.MonkeyPatch) -> None:
         return np.stack(vectors)
 
     monkeypatch.setattr("sfm_rotations.infer.compute_embeddings", fake)
-
-
-@pytest.fixture
-def fake_reconstructor(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """
-    Подмена reconstruction-фабрики pipeline: считает вызовы, позы — единичные.
-
-    geometry не импортируется вообще (тяжёлые pycolmap/LightGlue).
-    Ключи dict-состояния: calls (списки путей каждого кластера), fail (Exception или None).
-    """
-    state: dict[str, Any] = {"calls": [], "fail": None}
-
-    class FakeReconstructor:
-        def __init__(self, config: object, device: str):
-            self.config = config
-
-        def reconstruct(self, paths: list[Path], embeddings: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-            state["calls"].append([str(p) for p in paths])
-            if state["fail"] is not None:
-                raise state["fail"]
-            return np.tile(np.eye(3), (len(paths), 1, 1)), np.zeros((len(paths), 3))
-
-    monkeypatch.setattr(pipeline, "_make_reconstructor", lambda config, device: FakeReconstructor(config, device))
-    return state
 
 
 def write_scene(dir_: Path, names_and_pixels: list[tuple[str, np.ndarray]]) -> None:
